@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LENSR — Camera Filters</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --body-color: #1a1a1a;
+    --lens-ring: #C8860A;
+    --body-text: #F5F5F0;
+    --shutter: #e0e0da;
+    --accent: #C8860A;
+    --filter-hue: none;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #0a0a0a;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    overflow: hidden;
+    min-height: 100vh;
+  }
+
+  .scene {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    position: relative;
+  }
+
+  /* ── CAMERA BODY ── */
+  .camera-body {
+    width: 680px;
+    background: var(--body-color);
+    border-radius: 18px 18px 14px 14px;
+    padding: 22px 32px 28px;
+    position: relative;
+    box-shadow:
+      0 0 0 1px #333,
+      0 4px 32px rgba(0,0,0,0.8),
+      inset 0 1px 0 rgba(255,255,255,0.07);
+    transition: background 0.5s, box-shadow 0.5s;
+  }
+
+  /* Top bar of camera */
+  .camera-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .camera-brand {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    font-weight: 700;
+    transition: color 0.5s;
+  }
+
+  .camera-dials {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .dial {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #4a4a4a, #1a1a1a);
+    border: 2px solid #333;
+    position: relative;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+
+  .dial::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -120%) rotate(0deg);
+    width: 2px; height: 8px;
+    background: #888;
+    border-radius: 1px;
+    transform-origin: bottom center;
+  }
+
+  .dial-large {
+    width: 44px; height: 44px;
+  }
+
+  .hot-shoe {
+    width: 60px; height: 8px;
+    background: linear-gradient(90deg, #2a2a2a, #3a3a3a, #2a2a2a);
+    border-radius: 2px;
+    border: 1px solid #444;
+  }
+
+  /* ── LENS ASSEMBLY ── */
+  .lens-assembly {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    width: 480px;
+    height: 380px;
+  }
+
+  /* Outer barrel rings */
+  .lens-ring {
+    position: absolute;
+    border-radius: 50%;
+    border-style: solid;
+    transition: border-color 0.5s, box-shadow 0.5s;
+  }
+
+  .ring-1 {
+    width: 460px; height: 360px;
+    border-width: 6px;
+    border-color: #2a2a2a;
+    background: radial-gradient(ellipse at 30% 25%, #3a3a3a 0%, #111 60%);
+    box-shadow: 0 0 0 1px #444, inset 0 0 30px rgba(0,0,0,0.8), 0 8px 32px rgba(0,0,0,0.9);
+  }
+
+  .ring-2 {
+    width: 410px; height: 320px;
+    border-width: 10px;
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(200,134,10,0.3), inset 0 0 8px rgba(0,0,0,0.5);
+    transition: border-color 0.5s, box-shadow 0.5s;
+  }
+
+  .ring-3 {
+    width: 370px; height: 285px;
+    border-width: 6px;
+    border-color: #1e1e1e;
+    background: #050508;
+    box-shadow: inset 0 0 40px rgba(0,0,0,1), 0 0 0 1px #333;
+  }
+
+  /* The actual viewport */
+  .viewfinder {
+    width: 340px; height: 260px;
+    border-radius: 50%;
+    overflow: hidden;
+    position: relative;
+    z-index: 10;
+    background: #000;
+    box-shadow: inset 0 0 60px rgba(0,0,0,0.9);
+  }
+
+  video#cam {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 50%;
+    transform: scaleX(-1);
+    transition: filter 0.4s;
+  }
+
+  canvas#snap-canvas {
+    display: none;
+  }
+
+  /* Lens glare overlay */
+  .lens-glare {
+    position: absolute;
+    top: 15%; left: 20%;
+    width: 35%; height: 20%;
+    background: radial-gradient(ellipse, rgba(255,255,255,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 20;
+    transform: rotate(-20deg);
+  }
+
+  .lens-glare-2 {
+    position: absolute;
+    bottom: 25%; right: 22%;
+    width: 15%; height: 8%;
+    background: radial-gradient(ellipse, rgba(255,255,255,0.06) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  /* Filter overlay on video */
+  .filter-overlay {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 15;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+
+  /* ── FILTER LABEL on lens ── */
+  .lens-label {
+    position: absolute;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: rgba(255,255,255,0.35);
+    text-transform: uppercase;
+    z-index: 25;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* ── BOTTOM CONTROLS ── */
+  .camera-bottom {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  /* Filter selector strip */
+  .filter-strip {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    overflow-x: auto;
+    padding: 4px 2px;
+    scrollbar-width: none;
+  }
+  .filter-strip::-webkit-scrollbar { display: none; }
+
+  .filter-btn {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    padding: 6px 8px;
+    border-radius: 8px;
+    transition: background 0.2s;
+  }
+
+  .filter-btn:hover { background: rgba(255,255,255,0.06); }
+  .filter-btn.active { background: rgba(255,255,255,0.1); }
+
+  .filter-swatch {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    overflow: hidden;
+    transition: border-color 0.3s, transform 0.2s;
+    position: relative;
+  }
+
+  .filter-btn.active .filter-swatch {
+    border-color: var(--accent);
+    transform: scale(1.1);
+  }
+
+  .filter-swatch-inner {
+    width: 100%; height: 100%;
+    background: linear-gradient(135deg, #667 0%, #334 100%);
+  }
+
+  .filter-name {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+    color: rgba(255,255,255,0.5);
+    text-transform: uppercase;
+  }
+
+  .filter-btn.active .filter-name { color: var(--accent); }
+
+  /* Shutter button */
+  .shutter-btn {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: 4px solid #3a3a3a;
+    background: radial-gradient(circle at 40% 35%, #f0f0ea, #b0b0a8);
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.5), inset 0 -2px 4px rgba(0,0,0,0.2);
+    transition: transform 0.1s, box-shadow 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    outline: none;
+  }
+
+  .shutter-btn:active {
+    transform: scale(0.93);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.5), inset 0 2px 4px rgba(0,0,0,0.3);
+  }
+
+  .shutter-btn::after {
+    content: '';
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #d8d8d0, #888880);
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+  }
+
+  /* ── CAMERA GRIP ── */
+  .camera-grip {
+    position: absolute;
+    right: -22px; top: 30px;
+    width: 22px; height: 140px;
+    background: linear-gradient(90deg, #1a1a1a, #252525);
+    border-radius: 0 10px 10px 0;
+    border: 1px solid #333;
+    border-left: none;
+    box-shadow: 4px 0 12px rgba(0,0,0,0.4);
+  }
+
+  .grip-lines {
+    position: absolute;
+    inset: 12px 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    justify-content: center;
+  }
+
+  .grip-line {
+    height: 1px;
+    background: #333;
+    border-radius: 1px;
+  }
+
+  /* ── STATUS DISPLAY ── */
+  .status-display {
+    position: absolute;
+    top: 22px; right: 80px;
+    background: #0a1a0a;
+    border: 1px solid #1a3a1a;
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 10px;
+    color: #4aff4a;
+    letter-spacing: 0.15em;
+    font-family: 'Space Mono', monospace;
+    box-shadow: 0 0 8px rgba(74,255,74,0.2), inset 0 0 6px rgba(0,0,0,0.5);
+  }
+
+  /* ── FLASH ── */
+  .flash-overlay {
+    position: fixed;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1000;
+    transition: opacity 0.05s;
+  }
+
+  .flash-overlay.flash { opacity: 1; }
+
+  /* ── GALLERY ── */
+  .gallery {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 680px;
+  }
+
+  .gallery-thumb {
+    width: 70px; height: 70px;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 2px solid #222;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  .gallery-thumb:hover {
+    border-color: var(--accent);
+    transform: scale(1.06);
+  }
+
+  /* ── NO-CAM MESSAGE ── */
+  .no-cam {
+    position: absolute;
+    inset: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 8px;
+    background: #050508;
+    color: rgba(255,255,255,0.4);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-align: center;
+    padding: 20px;
+    cursor: pointer;
+    z-index: 5;
+  }
+
+  .no-cam svg { opacity: 0.4; }
+
+  /* ── FILTER-SPECIFIC BODY THEMES ── */
+  body.theme-vivid { --body-color: #111418; --accent: #E63946; --lens-ring: #E63946; }
+  body.theme-noir  { --body-color: #0d0d0d; --accent: #888; --lens-ring: #666; }
+  body.theme-golden{ --body-color: #1a1308; --accent: #D4A017; --lens-ring: #D4A017; }
+  body.theme-neon  { --body-color: #050d14; --accent: #00FFEA; --lens-ring: #00FFEA; }
+  body.theme-film  { --body-color: #18130a; --accent: #C8860A; --lens-ring: #C8860A; }
+  body.theme-fade  { --body-color: #141418; --accent: #9b8fbf; --lens-ring: #9b8fbf; }
+  body.theme-chrome{ --body-color: #101418; --accent: #60a5fa; --lens-ring: #60a5fa; }
+
+  /* Smooth body color transition */
+  body { transition: background 0.5s; }
+  .camera-body { transition: background 0.5s, box-shadow 0.5s; }
+  .ring-2 { transition: border-color 0.5s, box-shadow 0.5s; }
+
+  /* ── APERTURE BLADES animation on capture ── */
+  @keyframes aperture-open {
+    0%   { transform: scale(0); opacity: 1; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+
+  .aperture-flash {
+    position: absolute;
+    inset: 0; border-radius: 50%;
+    border: 3px solid white;
+    pointer-events: none;
+    z-index: 30;
+    opacity: 0;
+  }
+
+  .aperture-flash.shoot {
+    animation: aperture-open 0.35s ease-out forwards;
+  }
+
+  /* ── TOOLTIP on hover ── */
+  .filter-btn[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: 110%; left: 50%; transform: translateX(-50%);
+    background: #222; color: #fff;
+    font-size: 9px; padding: 3px 7px; border-radius: 4px;
+    white-space: nowrap; pointer-events: none;
+  }
+
+  /* download link style */
+  .dl-link {
+    display: none;
+  }
+</style>
+</head>
+<body class="theme-film">
+
+<div class="flash-overlay" id="flashOverlay"></div>
+<canvas id="snap-canvas"></canvas>
+<a id="dl-link" class="dl-link">dl</a>
+
+<div class="scene">
+  <div class="camera-body" id="cameraBody">
+
+    <!-- Camera grip -->
+    <div class="camera-grip">
+      <div class="grip-lines">
+        <div class="grip-line"></div><div class="grip-line"></div>
+        <div class="grip-line"></div><div class="grip-line"></div>
+        <div class="grip-line"></div><div class="grip-line"></div>
+        <div class="grip-line"></div>
+      </div>
+    </div>
+
+    <!-- Top bar -->
+    <div class="camera-top">
+      <span class="camera-brand" id="brandLabel">LENSR</span>
+      <div class="hot-shoe"></div>
+      <div class="status-display" id="statusDisplay">● REC</div>
+      <div class="camera-dials">
+        <div class="dial"></div>
+        <div class="dial dial-large"></div>
+      </div>
+    </div>
+
+    <!-- Lens assembly -->
+    <div class="lens-assembly">
+      <div class="lens-ring ring-1">
+        <div class="lens-ring ring-2" id="lensRing2">
+          <div class="lens-ring ring-3">
+            <div class="viewfinder">
+              <video id="cam" autoplay playsinline muted></video>
+
+              <!-- Filter colour overlays -->
+              <div class="filter-overlay" id="filterOverlay"></div>
+
+              <!-- Lens glares -->
+              <div class="lens-glare"></div>
+              <div class="lens-glare-2"></div>
+
+              <!-- Aperture flash ring -->
+              <div class="aperture-flash" id="apertureFlash"></div>
+
+              <!-- No-cam placeholder -->
+              <div class="no-cam" id="noCam" onclick="startCamera()">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="12" cy="12" r="4"/><path d="M1.05 12A10.95 10.95 0 0 0 12 23c6.07 0 10.95-4.93 10.95-11S18.07 1 12 1 1.05 5.93 1.05 12Z"/>
+                  <path d="M12 8v4l3 3"/>
+                </svg>
+                <span>TAP TO ENABLE</span>
+                <span>CAMERA</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="lens-label" id="lensLabel">ƒ/1.8 · 50mm · AUTO</div>
+    </div>
+
+    <!-- Bottom controls -->
+    <div class="camera-bottom">
+      <div class="filter-strip" id="filterStrip"></div>
+      <button class="shutter-btn" id="shutterBtn" onclick="capturePhoto()" title="Capture"></button>
+    </div>
+  </div>
+
+  <!-- Gallery -->
+  <div class="gallery" id="gallery"></div>
+</div>
+
+<script>
+// ── FILTERS ──
+const filters = [
+  {
+    id: 'natural',
+    name: 'Natural',
+    theme: 'theme-film',
+    css: 'none',
+    overlay: null,
+    swatch: 'linear-gradient(135deg,#8ab4a0,#4a7a60)',
+    label: 'ƒ/1.8 · 50mm · NATURAL',
+    brand: 'LENSR',
+    status: '● REC',
+    statusColor: '#4aff4a',
+  },
+  {
+    id: 'vivid',
+    name: 'Vivid',
+    theme: 'theme-vivid',
+    css: 'saturate(2) contrast(1.1)',
+    overlay: null,
+    swatch: 'linear-gradient(135deg,#ff6b6b,#ffd93d)',
+    label: 'ƒ/2.0 · 35mm · VIVID',
+    brand: 'LENSR',
+    status: '◆ VIVID',
+    statusColor: '#ff4a4a',
+  },
+  {
+    id: 'noir',
+    name: 'Noir',
+    theme: 'theme-noir',
+    css: 'grayscale(1) contrast(1.25) brightness(0.9)',
+    overlay: null,
+    swatch: 'linear-gradient(135deg,#888,#111)',
+    label: 'ƒ/1.4 · 85mm · NOIR',
+    brand: 'LENSR — NOIR',
+    status: '▣ MONO',
+    statusColor: '#aaa',
+  },
+  {
+    id: 'golden',
+    name: 'Golden',
+    theme: 'theme-golden',
+    css: 'sepia(0.5) saturate(1.4) brightness(1.05)',
+    overlay: 'rgba(200,130,0,0.12)',
+    swatch: 'linear-gradient(135deg,#f5c842,#a0620a)',
+    label: 'ƒ/2.8 · 50mm · GOLDEN HR',
+    brand: 'LENSR — HORA',
+    status: '◈ WARM',
+    statusColor: '#f5c842',
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    theme: 'theme-neon',
+    css: 'saturate(2.5) hue-rotate(180deg) brightness(1.1) contrast(1.2)',
+    overlay: 'rgba(0,255,234,0.08)',
+    swatch: 'linear-gradient(135deg,#00ffea,#bf00ff)',
+    label: 'ƒ/1.2 · 24mm · NEON UV',
+    brand: 'LENSR — NEON',
+    status: '▲ UV',
+    statusColor: '#00FFEA',
+  },
+  {
+    id: 'fade',
+    name: 'Fade',
+    theme: 'theme-fade',
+    css: 'saturate(0.6) contrast(0.85) brightness(1.15)',
+    overlay: 'rgba(180,160,220,0.12)',
+    swatch: 'linear-gradient(135deg,#c4b5e8,#6a5acd88)',
+    label: 'ƒ/3.5 · 50mm · FADE',
+    brand: 'LENSR — SOFT',
+    status: '○ FADE',
+    statusColor: '#9b8fbf',
+  },
+  {
+    id: 'chrome',
+    name: 'Chrome',
+    theme: 'theme-chrome',
+    css: 'saturate(0.8) contrast(1.3) brightness(1.05) hue-rotate(-15deg)',
+    overlay: 'rgba(96,165,250,0.1)',
+    swatch: 'linear-gradient(135deg,#60a5fa,#1e40af)',
+    label: 'ƒ/2.0 · 35mm · CHROME',
+    brand: 'LENSR — CRX',
+    status: '◎ CHROME',
+    statusColor: '#60a5fa',
+  },
+  {
+    id: 'film',
+    name: 'Film',
+    theme: 'theme-film',
+    css: 'sepia(0.25) contrast(1.1) saturate(1.15) brightness(0.95)',
+    overlay: 'rgba(80,40,0,0.07)',
+    swatch: 'linear-gradient(135deg,#d4956a,#7a4520)',
+    label: 'ƒ/1.8 · 50mm · ISO 400',
+    brand: 'LENSR — FILM',
+    status: '◐ 400',
+    statusColor: '#C8860A',
+  },
+];
+
+let currentFilter = filters[0];
+let stream = null;
+const video = document.getElementById('cam');
+const noCam = document.getElementById('noCam');
+const filterOverlay = document.getElementById('filterOverlay');
+const lensLabel = document.getElementById('lensLabel');
+const brandLabel = document.getElementById('brandLabel');
+const statusDisplay = document.getElementById('statusDisplay');
+const lensRing2 = document.getElementById('lensRing2');
+const apertureFlash = document.getElementById('apertureFlash');
+const gallery = document.getElementById('gallery');
+const snapCanvas = document.getElementById('snap-canvas');
+const flashOverlay = document.getElementById('flashOverlay');
+const dlLink = document.getElementById('dl-link');
+
+// Build filter strip
+const strip = document.getElementById('filterStrip');
+filters.forEach((f, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'filter-btn' + (i === 0 ? ' active' : '');
+  btn.title = f.name;
+  btn.dataset.id = f.id;
+  btn.innerHTML = `
+    <div class="filter-swatch">
+      <div class="filter-swatch-inner" style="background:${f.swatch}"></div>
+    </div>
+    <span class="filter-name">${f.name}</span>`;
+  btn.onclick = () => applyFilter(f, btn);
+  strip.appendChild(btn);
+});
+
+function applyFilter(f, btn) {
+  currentFilter = f;
+
+  // CSS filter on video
+  video.style.filter = f.css;
+
+  // Overlay
+  if (f.overlay) {
+    filterOverlay.style.background = f.overlay;
+    filterOverlay.style.opacity = 1;
+  } else {
+    filterOverlay.style.opacity = 0;
+  }
+
+  // Body theme
+  document.body.className = f.theme;
+
+  // Labels
+  lensLabel.textContent = f.label;
+  brandLabel.textContent = f.brand;
+  statusDisplay.textContent = f.status;
+  statusDisplay.style.color = f.statusColor;
+  statusDisplay.style.textShadow = `0 0 8px ${f.statusColor}66`;
+  statusDisplay.style.borderColor = f.statusColor + '33';
+
+  // Active state
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    video.srcObject = stream;
+    noCam.style.display = 'none';
+  } catch (e) {
+    noCam.innerHTML = `<span style="font-size:9px;line-height:1.6;color:rgba(255,100,100,0.7)">CAMERA<br>DENIED<br><span style="color:rgba(255,255,255,0.3)">Check browser<br>permissions</span></span>`;
+  }
+}
+
+function capturePhoto() {
+  // Flash
+  flashOverlay.classList.add('flash');
+  setTimeout(() => flashOverlay.classList.remove('flash'), 120);
+
+  // Aperture ring flash
+  apertureFlash.classList.remove('shoot');
+  void apertureFlash.offsetWidth;
+  apertureFlash.classList.add('shoot');
+
+  if (!stream) return;
+
+  // Draw to canvas with filter
+  const w = video.videoWidth || 640;
+  const h = video.videoHeight || 480;
+  snapCanvas.width = w;
+  snapCanvas.height = h;
+  const ctx = snapCanvas.getContext('2d');
+
+  // Apply CSS filter via canvas
+  ctx.filter = currentFilter.css !== 'none' ? currentFilter.css : 'none';
+  ctx.save();
+  ctx.translate(w, 0); ctx.scale(-1, 1); // mirror
+  ctx.drawImage(video, 0, 0, w, h);
+  ctx.restore();
+
+  // Apply overlay colour
+  if (currentFilter.overlay) {
+    ctx.fillStyle = currentFilter.overlay;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const dataURL = snapCanvas.toDataURL('image/jpeg', 0.92);
+  addToGallery(dataURL);
+}
+
+function addToGallery(dataURL) {
+  const img = document.createElement('img');
+  img.className = 'gallery-thumb';
+  img.src = dataURL;
+  img.title = `Click to download (${currentFilter.name})`;
+  img.onclick = () => {
+    dlLink.href = dataURL;
+    dlLink.download = `lensr-${currentFilter.id}-${Date.now()}.jpg`;
+    dlLink.click();
+  };
+  gallery.prepend(img);
+}
+
+// Shutter shortcut: spacebar
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); capturePhoto(); }
+});
+
+// Auto-start camera
+startCamera();
+</script>
+</body>
+</html>
